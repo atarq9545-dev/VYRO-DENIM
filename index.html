@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>متجر Vyro المطور</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap');
+        body { font-family: 'Cairo', sans-serif; }
+        .admin-box { display: none; }
+        body.admin-mode .admin-box { display: block; }
+        body.admin-mode .user-btn { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50">
+
+    <!-- Nav -->
+    <nav class="bg-black text-white p-4 sticky top-0 z-50 shadow-md">
+        <div class="container mx-auto flex justify-between items-center">
+            <h1 class="text-2xl font-bold">VYRO <span class="text-sm text-gray-400">PANTS</span></h1>
+            <div class="flex gap-4">
+                <button onclick="toggleAdmin()" class="bg-yellow-500 text-black px-3 py-1 rounded font-bold text-xs">لوحة التحكم</button>
+                <button onclick="toggleCart()" class="bg-white text-black px-4 py-2 rounded-full font-bold text-sm">السلة (<span id="cart-count">0</span>)</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Admin Panel (لوحة الإضافة) -->
+    <div class="admin-box bg-yellow-100 p-6 border-b-2 border-yellow-300">
+        <div class="container mx-auto">
+            <h3 class="font-bold mb-4 underline">إضافة منتج جديد وتوليد كود:</h3>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                <input type="text" id="new-name" placeholder="اسم البنطلون" class="p-2 rounded border">
+                <input type="number" id="new-price" placeholder="السعر" class="p-2 rounded border">
+                <input type="text" id="new-img" placeholder="رابط الصورة (URL)" class="p-2 rounded border">
+                <button onclick="generateProductCode()" class="bg-black text-white rounded font-bold">توليد الكود</button>
+            </div>
+            
+            <div id="code-output-container" class="hidden mt-4">
+                <p class="text-xs text-red-600 font-bold mb-1">انسخ السطر ده وحطه في الكود الأصلي (داخل defaultData):</p>
+                <textarea id="code-output" class="w-full p-2 text-xs font-mono bg-white border" readonly></textarea>
+            </div>
+            
+            <hr class="my-4 border-yellow-300">
+            <label class="font-bold text-sm">رقم الواتساب:</label>
+            <input type="text" id="admin-phone" onchange="savePhone()" class="border p-1 rounded" placeholder="201021526037">
+        </div>
+    </div>
+
+    <!-- Main Products List -->
+    <div class="container mx-auto px-4 py-10">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8" id="product-list"></div>
+    </div>
+
+    <!-- Cart Sidebar -->
+    <div id="cart-sidebar" class="fixed top-0 right-0 h-full w-80 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-[60] p-6">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-xl font-bold">سلتك</h3>
+            <button onclick="toggleCart()">إغلاق</button>
+        </div>
+        <div id="cart-items" class="space-y-4"></div>
+        <div class="mt-8 border-t pt-4 font-bold text-xl">
+            الإجمالي: <span id="cart-total">0</span> ج.م
+            <button onclick="checkout()" class="w-full bg-green-500 text-white py-3 rounded-lg mt-4">طلب عبر واتساب</button>
+        </div>
+    </div>
+
+    <script>
+        // 1. هنا المكان اللي بتحط فيه الكود اللي بتعمله Copy من الفورم
+        let defaultData = [
+            { id: 1, name: "بنطلون جينز فاتح", price: 450, img: "https://images.unsplash.com/photo-1542272604-787c3835535d?w=400" },
+            { id: 2, name: "بنطلون أسود كلاسيك", price: 500, img: "https://images.unsplash.com/photo-1541099649105-f69ad21f3246?w=400" }
+        ];
+
+        let myPhone = localStorage.getItem('vyro_phone') || "201021526037";
+        let cart = [];
+
+        function renderProducts() {
+            const list = document.getElementById('product-list');
+            list.innerHTML = defaultData.map((p) => `
+                <div class="bg-white rounded-xl shadow-sm border p-4">
+                    <img src="${p.img}" class="w-full h-64 object-cover rounded-lg mb-4">
+                    <h4 class="font-bold">${p.name}</h4>
+                    <p class="text-blue-600 font-bold mb-4">${p.price} ج.م</p>
+                    <button onclick="addToCart(${p.id})" class="user-btn w-full bg-black text-white py-2 rounded">إضافة للسلة</button>
+                </div>
+            `).join('');
+        }
+
+        // دالة توليد الكود (الفورم اللي طلبتها)
+        function generateProductCode() {
+            const name = document.getElementById('new-name').value;
+            const price = document.getElementById('new-price').value;
+            const img = document.getElementById('new-img').value;
+            const newId = defaultData.length + 1;
+
+            if(!name || !price || !img) return alert("املا كل الخانات يا بطل!");
+
+            const code = `{ id: ${newId}, name: "${name}", price: ${price}, img: "${img}" },`;
+            
+            document.getElementById('code-output').value = code;
+            document.getElementById('code-output-container').classList.remove('hidden');
+        }
+
+        function savePhone() {
+            myPhone = document.getElementById('admin-phone').value;
+            localStorage.setItem('vyro_phone', myPhone);
+        }
+
+        function toggleAdmin() { document.body.classList.toggle('admin-mode'); }
+        function toggleCart() { document.getElementById('cart-sidebar').classList.toggle('translate-x-full'); }
+        
+        function addToCart(id) {
+            cart.push(defaultData.find(p => p.id === id));
+            updateCart();
+        }
+
+        function updateCart() {
+            document.getElementById('cart-count').innerText = cart.length;
+            const total = cart.reduce((s, i) => s + i.price, 0);
+            document.getElementById('cart-total').innerText = total;
+            document.getElementById('cart-items').innerHTML = cart.map((item, i) => `
+                <div class="flex justify-between border-b pb-1 text-sm">
+                    <span>${item.name}</span>
+                    <button onclick="cart.splice(${i},1);updateCart()" class="text-red-500">×</button>
+                </div>
+            `).join('');
+        }
+
+        function checkout() {
+            let msg = "طلب جديد:%0a";
+            cart.forEach(i => msg += `- ${i.name}%0a`);
+            window.open(`https://wa.me/${myPhone}?text=${msg}`);
+        }
+
+        document.getElementById('admin-phone').value = myPhone;
+        renderProducts();
+    </script>
+</body>
+</html>
